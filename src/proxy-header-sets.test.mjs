@@ -41,3 +41,22 @@ test('Caddy defaults are refused; without Via and X-Forwarded-Host they are admi
 test('a listed proxy may forward a request with neither Origin nor Sec-Fetch-Site', () => {
   assert.equal(admitSameSiteRequest({ hostHeader: 'gev.example.com', protocol: 'https:', isTrustedProxy: true, proxyHeaders: forwarded }).ok, true);
 });
+
+// Tailscale Serve sets all three headers on every request and keeps Host.
+const tailscaleServe = { ...forwarded, 'x-forwarded-host': 'gev.example.com:8443' };
+const tailscaleBase = { ...base, hostHeader: 'gev.example.com:8443', origin: 'https://gev.example.com:8443' };
+
+test('Tailscale Serve headers are admitted from a listed proxy only', () => {
+  assert.deepEqual(admitSameSiteRequest({ ...tailscaleBase, proxyHeaders: tailscaleServe }), { ok: true });
+  assert.equal(admitSameSiteRequest({ ...tailscaleBase, isTrustedProxy: false, proxyHeaders: tailscaleServe }).ok, false);
+});
+
+test('an X-Forwarded-Host that differs from Host is refused', () => {
+  for (const host of ['evil.example', 'gev.example.com', 'gev.example.com:8443, evil.example']) {
+    assert.equal(admitSameSiteRequest({ ...tailscaleBase, proxyHeaders: { ...tailscaleServe, 'x-forwarded-host': host } }).ok, false, host);
+  }
+});
+
+test('Tailscale Serve headers do not excuse a foreign Origin', () => {
+  assert.equal(admitSameSiteRequest({ ...tailscaleBase, origin: 'https://evil.example', proxyHeaders: tailscaleServe }).ok, false);
+});

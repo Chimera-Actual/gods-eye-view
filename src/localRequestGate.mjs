@@ -50,15 +50,27 @@ export function hasProxySignals(headers = {}) {
   );
 }
 
-/** A listed proxy may add one X-Forwarded-For and one HTTP(S) scheme. */
-function isSingleHopForwarding(headers) {
+/**
+ * A listed proxy may add one X-Forwarded-For, one HTTP(S) scheme and an
+ * X-Forwarded-Host that repeats the Host it delivered. Tailscale Serve always
+ * sends all three and cannot be told to drop one.
+ */
+function isSingleHopForwarding(headers, hostHeader) {
   const proto = String(headers['x-forwarded-proto'] || '')
     .trim()
     .toLowerCase();
   if (String(headers['x-forwarded-for'] || '').includes(',')) return false;
   if (proto !== '' && proto !== 'http' && proto !== 'https') return false;
+  const normalizeHost = (value) =>
+    String(value || '')
+      .trim()
+      .toLowerCase();
+  const forwardedHost = normalizeHost(headers['x-forwarded-host']);
+  if (forwardedHost !== '' && forwardedHost !== normalizeHost(hostHeader))
+    return false;
   const rest = { ...headers };
   delete rest['x-forwarded-for'];
+  delete rest['x-forwarded-host'];
   delete rest['x-forwarded-proto'];
   return !hasProxySignals(rest);
 }
@@ -112,8 +124,9 @@ export function isExactOrigin(parsedOrigin, authority) {
  * Policy, in order:
  *  1. any reverse-proxy / CDN signal header present (PROXY_SIGNALS) → 403,
  *     except that a request the caller marks `isTrustedProxy` may carry one
- *     X-Forwarded-For address and one X-Forwarded-Proto of http/https. The
- *     caller passes the scheme as `protocol`.
+ *     X-Forwarded-For address, one X-Forwarded-Proto of http/https and an
+ *     X-Forwarded-Host equal to Host. The caller passes the scheme as
+ *     `protocol`.
  *  2. `Sec-Fetch-Site` present and not `same-origin` / `none` → 403 (this is
  *     what blocks `<img src=...>` and cross-site navigation, which carry no
  *     Origin but do carry `Sec-Fetch-Site: cross-site`);
@@ -140,7 +153,7 @@ export function admitSameSiteRequest({
   // forward one hop.
   if (
     isTrustedProxy
-      ? !isSingleHopForwarding(proxyHeaders)
+      ? !isSingleHopForwarding(proxyHeaders, hostHeader)
       : hasProxySignals(proxyHeaders)
   ) {
     return {
