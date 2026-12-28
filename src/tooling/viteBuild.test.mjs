@@ -166,7 +166,9 @@ test('root config keeps the standalone provider order', () => {
     standaloneProviders.indexOf('openai-realtime-proxy') + 1,
   );
   assert.deepEqual(
-    standaloneProviders.filter((name) => name !== 'gemini-live-proxy'),
+    standaloneProviders.filter(
+      (name) => !['gemini-live-proxy', 'claude-chat-proxy'].includes(name),
+    ),
     providers
       .localProviderPlugins({ nominatimStorageDir })
       .map((plugin) => plugin.name),

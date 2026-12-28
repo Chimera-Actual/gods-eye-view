@@ -29,6 +29,7 @@ import { aisLiveProxy } from './vessels/ais-live.js';
 import { trackBackfillProxies } from './aircraft/tracks.js';
 import { openAiRealtimeProxy } from './openai.js';
 import { geminiLiveProxy } from './gemini.js';
+import { claudeChatProxy } from './claude.js';
 import { googlePlacesContextProxy } from './places.js';
 import { mapillaryProxy } from './mapillary.js';
 import { keySetupEndpoint } from '../standalone/key-setup.js';
@@ -50,7 +51,8 @@ import { layerCountsEndpoint } from './common/layerCounts.js';
 
 /**
  * Construct the local provider plugins in their established order.
- * `realtime` configures OpenAI; `gemini` explicitly opts into Gemini Live.
+ * `realtime` configures OpenAI; `gemini` explicitly opts into Gemini Live
+ * and `claude` into typed chat with Claude.
  * `nominatimStorageDir` is the absolute geocode cache directory; it defaults
  * to NOMINATIM_CACHE_DIR. `layerCountWarmup: false` keeps `/api/layer-counts`
  * to cached data only.
@@ -58,6 +60,7 @@ import { layerCountsEndpoint } from './common/layerCounts.js';
 function localProviderPlugins({
   realtime,
   gemini,
+  claude,
   nominatimStorageDir = NOMINATIM_CACHE_DIR,
   layerCountWarmup = true,
 } = {}) {
@@ -93,6 +96,7 @@ function localProviderPlugins({
     trackBackfillProxies(),
     openAiRealtimeProxy({ realtime }),
     ...(gemini ? [geminiLiveProxy({ realtime: gemini })] : []),
+    ...(claude ? [claudeChatProxy({ chat: claude })] : []),
     googlePlacesContextProxy(),
     windProxy(),
     weatherProxy(),
