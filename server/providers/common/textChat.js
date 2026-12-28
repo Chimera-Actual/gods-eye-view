@@ -17,12 +17,14 @@ const REJECTED_KEY_COOLDOWN_MS = 60_000;
 // What an upstream failure says about the key or the account. Gemini answers
 // an invalid key with 400 and an ErrorInfo reason, not 401; OpenAI answers an
 // account without credit with 429 insufficient_quota, which waiting won't fix.
+// Claude answers that with 402, or a 429 naming its monthly spend limit.
 // A 403 is the key's project, region or permissions, so it cools down too but
 // does not blame the key. Only small error bodies are read.
 async function upstreamRefusal(response, signal) {
   const { status } = response;
   if (status === 401) return 'API_KEY_REJECTED';
   if (status === 403) return 'ACCESS_DENIED';
+  if (status === 402) return 'QUOTA_EXCEEDED';
   if (![400, 429].includes(status)) return null;
   let error;
   try {
@@ -36,7 +38,11 @@ async function upstreamRefusal(response, signal) {
     error.details.some((detail) => detail?.reason === 'API_KEY_INVALID')
   )
     return 'API_KEY_REJECTED';
-  if (status === 429 && error?.code === 'insufficient_quota')
+  if (
+    status === 429 &&
+    (error?.code === 'insufficient_quota' ||
+      error?.details?.error_code === 'enforced_spend_limit_reached')
+  )
     return 'QUOTA_EXCEEDED';
   return null;
 }
@@ -181,13 +187,15 @@ export function createTextChatHandler({
           return reply(502, FAILURE, refusal);
         }
         void response.body?.cancel().catch(() => {});
-        if (![429, 503].includes(response.status)) return reply(502, FAILURE);
+        // 529 is Claude's word for an overloaded service.
+        const status = response.status === 529 ? 503 : response.status;
+        if (![429, 503].includes(status)) return reply(502, FAILURE);
         const retryAfter = upstreamRetryAfter(response);
         if (retryAfter) res.setHeader('Retry-After', retryAfter);
         return reply(
-          response.status,
+          status,
           FAILURE,
-          response.status === 429 ? 'RATE_LIMITED' : undefined,
+          status === 429 ? 'RATE_LIMITED' : undefined,
         );
       }
       const data = await readResponseJsonCapped(
@@ -200,6 +208,9 @@ export function createTextChatHandler({
       const result = parse(data);
       if (!result || JSON.stringify(result).includes(apiKey))
         return reply(502, { error: FAILURE, usage });
+      // The provider declined the request itself, so trying again won't help.
+      if (result.refusal)
+        return reply(502, { error: FAILURE, code: result.refusal, usage });
       reply(200, { ...result, usage });
     } catch (error) {
       reply(

@@ -5,6 +5,8 @@ import { GevRealtimeController } from './realtimeController.js';
 export function createRealtimeSession({
   emit,
   runAction,
+  // Which provider answers typed chat; voice is OpenAI's either way.
+  textProvider = 'openai',
   createController = (options) => new GevRealtimeController(options),
   ...options
 }) {
@@ -16,7 +18,7 @@ export function createRealtimeSession({
   let textOnly = false;
   const chat = createTextChat({
     ...options,
-    provider: 'openai',
+    provider: textProvider,
     runAction,
     emit: (event) => {
       if (event.type === 'state') controller.status = event.state;

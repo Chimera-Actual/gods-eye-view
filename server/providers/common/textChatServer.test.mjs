@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';
 import { createGeminiChatHandler } from '../gemini/chat.js';
+import { createClaudeChatHandler } from '../claude/chat.js';
 import { chatSchema, createOpenAiChatHandler } from '../openai/chat.js';
 import { GEV_REALTIME_TOOLS } from '../openai/tools.js';
 import {
@@ -80,6 +81,33 @@ const providers = {
       usage: { prompt_tokens: 7, completion_tokens: 3, total_tokens: 10 },
     }),
   },
+  claude: {
+    create: createClaudeChatHandler,
+    input: {
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'Hello' }] }],
+    },
+    reply: (bad = false) => ({
+      type: 'message',
+      role: 'assistant',
+      content: [
+        { type: 'thinking', thinking: '', signature: 'opaque' },
+        {
+          type: 'tool_use',
+          id: 'c',
+          name: 'fly_to',
+          input: { lat: bad ? 100 : 1 },
+          caller: { type: 'direct' },
+        },
+      ],
+      stop_reason: 'tool_use',
+      usage: {
+        input_tokens: 2,
+        cache_creation_input_tokens: 1,
+        cache_read_input_tokens: 4,
+        output_tokens: 3,
+      },
+    }),
+  },
 };
 async function fixture(t, provider, fetchImpl, overrides = {}) {
   const calls = [];
@@ -147,13 +175,17 @@ for (const [name, provider] of Object.entries(providers)) {
     const nullCall = provider.reply();
     if (name === 'gemini')
       nullCall.candidates[0].content.parts[0].functionCall.args = null;
+    else if (name === 'claude') nullCall.content[1].input = { lat: null };
     else nullCall.choices[0].message.tool_calls[0].function.arguments = 'null';
     const nullFixture = await fixture(t, provider, async () =>
       Response.json(nullCall),
     );
     const nullBody = await (await nullFixture.send()).json();
     assert.equal(nullBody.invalidCalls.length, 1);
-    assert.match(nullBody.invalidCalls[0].error, /must be an object/);
+    assert.match(
+      nullBody.invalidCalls[0].error,
+      name === 'claude' ? /lat/ : /must be an object/,
+    );
 
     const input =
       name === 'gemini'
@@ -179,7 +211,18 @@ for (const [name, provider] of Object.entries(providers)) {
             messages: [
               ...provider.input.messages,
               body.content,
-              { role: 'tool', tool_call_id: 'c', content: '{"ok":false}' },
+              name === 'claude'
+                ? {
+                    role: 'user',
+                    content: [
+                      {
+                        type: 'tool_result',
+                        tool_use_id: 'c',
+                        content: '{"ok":false}',
+                      },
+                    ],
+                  }
+                : { role: 'tool', tool_call_id: 'c', content: '{"ok":false}' },
             ],
           };
     assert.equal((await f.send(input)).status, 200);
@@ -263,6 +306,9 @@ for (const [name, provider] of Object.entries(providers)) {
     if (name === 'openai') {
       assert.equal(final.body.tool_choice, 'none');
       assert.ok(final.body.tools.length);
+    } else if (name === 'claude') {
+      assert.deepEqual(final.body.tool_choice, { type: 'none' });
+      assert.ok(final.body.tools.length);
     } else {
       assert.deepEqual(final.body.toolConfig, {
         functionCallingConfig: { mode: 'NONE' },
@@ -283,7 +329,9 @@ for (const [name, provider] of Object.entries(providers)) {
     const f = await fixture(t, provider, async () =>
       Response.json({
         ...provider.reply(),
-        ...(name === 'gemini' ? { candidates: [] } : { choices: [] }),
+        ...(name === 'gemini'
+          ? { candidates: [] }
+          : { choices: [], content: [] }),
       }),
     );
     const response = await f.send();
@@ -356,6 +404,8 @@ for (const [name, provider] of Object.entries(providers)) {
     const echo = provider.reply();
     if (name === 'gemini')
       echo.candidates[0].content.parts = [{ text: 'key fixture-only' }];
+    else if (name === 'claude')
+      echo.content = [{ type: 'text', text: 'key fixture-only' }];
     else
       echo.choices[0].message = {
         role: 'assistant',
@@ -529,11 +579,15 @@ for (const [name, provider] of Object.entries(providers)) {
       const offered =
         name === 'openai'
           ? body.tools.map((tool) => tool.function.name)
-          : body.tools[0].functionDeclarations.map((tool) => tool.name);
+          : name === 'claude'
+            ? body.tools.map((tool) => tool.name)
+            : body.tools[0].functionDeclarations.map((tool) => tool.name);
       const prompt =
         name === 'openai'
           ? body.messages[0].content
-          : body.systemInstruction.parts[0].text;
+          : name === 'claude'
+            ? body.system[0].text
+            : body.systemInstruction.parts[0].text;
       assert.equal(offered.includes('osm_query'), overpass);
       assert.equal(prompt.includes('osm_query'), overpass);
       assert.ok(offered.includes('resolve_area'));

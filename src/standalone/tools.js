@@ -19,7 +19,7 @@ export function createStandaloneTools(options) {
     workflowCatalog: loadWorkflowCatalog,
     ...options,
     voice: {
-      supportedProviders: ['openai', 'gemini'],
+      supportedProviders: ['openai', 'gemini', 'claude'],
       panel: true,
       toolCatalog: loadToolCatalog,
       ...options?.voice,
