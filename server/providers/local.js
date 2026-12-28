@@ -45,6 +45,7 @@ import { acartiaProxy } from './acartia.js';
 import { cycloneProxy } from './cyclones.js';
 import { windProxy } from './wind.js';
 import { libraryProxy } from './library.js';
+import { legendGeoProxy } from './legendGeo.js';
 import { layerCountsEndpoint } from './common/layerCounts.js';
 
 /**
@@ -110,6 +111,7 @@ function localProviderPlugins({
     newsProxy(),
     inaturalistProxy(),
     acartiaProxy(),
+    legendGeoProxy(),
     layerCountsEndpoint(countReaders),
     keySetupEndpoint(),
   ];

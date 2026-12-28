@@ -107,6 +107,15 @@ export const KEY_SETUP_KEYS = Object.freeze([
     tier: 'free',
   }),
   Object.freeze({
+    id: 'legend-geo',
+    title: 'LEGEND GEO', // i18n-ignore: provider product name
+    unlocks:
+      'Search aerial and satellite imagery by words, by example or for change',
+    getUrl: 'https://legend.earth/',
+    envVars: Object.freeze(['LGND_GEO_API_KEY']),
+    tier: 'free',
+  }),
+  Object.freeze({
     id: 'liveuamap',
     title: 'LIVEUAMAP', // i18n-ignore: provider product name
     unlocks: msg(

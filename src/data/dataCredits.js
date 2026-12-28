@@ -227,6 +227,10 @@ export const DATA_CREDITS = [
     html: 'Air-quality observations: <a href="https://openaq.org/" target="_blank" rel="noopener">OpenAQ</a> and originating networks. The originating network and its licence are named in each station’s details.',
   },
   {
+    key: 'legend-geo',
+    html: 'Imagery search: <a href="https://legend.earth/" target="_blank" rel="noopener">Legend Geo</a>, over USDA NAIP aerial photos and Copernicus Sentinel-2 data',
+  },
+  {
     key: 'eea-aqi-bands',
     html:
       'Air quality. Pollutant bands: ' +
