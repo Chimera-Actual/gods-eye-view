@@ -101,19 +101,85 @@ export const textProtocols = {
       })),
     compactResult(item, maxBytes) {
       if (item.role !== 'tool') return item;
-      let result;
-      try {
-        result = JSON.parse(item.content);
-      } catch {
-        result = { ok: false, error: 'Tool result could not be read' };
-      }
-      return {
-        ...item,
-        content: JSON.stringify(boundedToolResult(result, maxBytes)),
-      };
+      return { ...item, content: compactJson(item.content, maxBytes) };
     },
   },
+  claude: {
+    endpoint: '/api/claude/chat',
+    keyEnv: 'ANTHROPIC_API_KEY',
+    user: (text) => ({ role: 'user', content: [{ type: 'text', text }] }),
+    note: (text) => ({ role: 'assistant', content: [{ type: 'text', text }] }),
+    isUser: (item) =>
+      item.role === 'user' &&
+      item.content.some((block) => block.type === 'text'),
+    request: (messages) => ({ messages }),
+    decode(data) {
+      const content = data?.content;
+      if (
+        content?.role !== 'assistant' ||
+        !Array.isArray(content.content) ||
+        !content.content.length
+      )
+        throw Error('Invalid response');
+      return {
+        content,
+        text: content.content
+          .filter((block) => block.type === 'text')
+          .map((block) => block.text)
+          .join(''),
+        calls: content.content
+          .filter((block) => block.type === 'tool_use')
+          .map(({ id, name, input }) => ({ id, name, args: input })),
+        finished: ['end_turn', 'stop_sequence'].includes(data.finishReason),
+      };
+    },
+    results: (pairs) => [
+      {
+        role: 'user',
+        content: pairs.map(({ call, result }) => ({
+          type: 'tool_result',
+          tool_use_id: call.id,
+          content: JSON.stringify(result),
+        })),
+      },
+    ],
+    compactResult: (item, maxBytes) =>
+      item.role === 'user' &&
+      item.content.some((block) => block.type === 'tool_result')
+        ? {
+            ...item,
+            content: item.content.map((block) => ({
+              ...block,
+              content: compactJson(block.content, maxBytes),
+            })),
+          }
+        : item,
+    // Claude refuses a reasoning block once anything before it has changed.
+    dropReasoning: (items) =>
+      items.map((item) =>
+        item.role === 'assistant'
+          ? {
+              ...item,
+              content: item.content.filter(
+                (block) =>
+                  !['thinking', 'redacted_thinking'].includes(block.type),
+              ),
+            }
+          : item,
+      ),
+  },
 };
+
+/** A serialized tool result, reduced to `maxBytes`. */
+function compactJson(content, maxBytes) {
+  let result;
+  try {
+    result = JSON.parse(content);
+  } catch {
+    result = { ok: false, error: 'Tool result could not be read' };
+  }
+  return JSON.stringify(boundedToolResult(result, maxBytes));
+}
 
 export const emptyTextUsage = () => ({
   requests: 0,

@@ -1993,5 +1993,10 @@
   "src/data/reachArea.js",
   "src/data/reachArea.test.mjs",
   "src/ui/reachText.js",
-  "src/app/hostExtensionPoints.test.mjs"
+  "src/app/hostExtensionPoints.test.mjs",
+  "server/providers/claude.js",
+  "server/providers/claude/chat.js",
+  "server/providers/claude/claudeChatServer.test.mjs",
+  "src/voice/claudeSession.js",
+  "src/voice/claudeTextChat.test.mjs"
 ]

@@ -1,9 +1,13 @@
 import { supportedVoiceProviders } from './providerCapabilities.js';
+import { saveClaudeMicProvider } from './claudeSession.js';
 import { browserStorage } from '../browserStorage.js';
 
 const STORAGE_KEY = 'gev.voice.provider';
 
-export function readVoiceProvider(storage, supported = ['openai', 'gemini']) {
+export function readVoiceProvider(
+  storage,
+  supported = ['openai', 'gemini', 'claude'],
+) {
   let saved;
   try {
     saved = (storage ?? browserStorage())?.getItem(STORAGE_KEY);
@@ -71,6 +75,7 @@ export function createProviderCommands(options, { bind, factories, storage }) {
     options.referents?.clear();
     options.runner.resetConversation?.();
     if (disposed || generation !== mountGeneration) return false;
+    if (next === 'claude') saveClaudeMicProvider(provider, storage);
     provider = next;
     try {
       stored()?.setItem(STORAGE_KEY, provider);
