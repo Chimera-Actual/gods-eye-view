@@ -15,11 +15,13 @@ export function invalidCalls(calls, tools) {
   });
 }
 
+const number = (value) =>
+  Number.isSafeInteger(value) && value >= 0 ? value : null;
+
 // Missing usage stays unknown, never an invented zero-cost request.
 export function parseUsage(provider, data) {
+  if (provider === 'claude') return claudeUsage(data?.usage);
   const raw = provider === 'gemini' ? data?.usageMetadata : data?.usage;
-  const number = (value) =>
-    Number.isSafeInteger(value) && value >= 0 ? value : null;
   const inputTokens = number(
     provider === 'gemini' ? raw?.promptTokenCount : raw?.prompt_tokens,
   );
@@ -50,5 +52,23 @@ export function parseUsage(provider, data) {
           ? raw?.cachedContentTokenCount
           : raw?.prompt_tokens_details?.cached_tokens,
       ) ?? 0,
+  };
+}
+
+// Claude counts cached input apart from `input_tokens`, reports no total, and
+// includes reasoning in `output_tokens` without saying how much it was.
+function claudeUsage(raw) {
+  const fresh = number(raw?.input_tokens);
+  const outputTokens = number(raw?.output_tokens);
+  if (fresh === null || outputTokens === null) return null;
+  const cachedInputTokens = number(raw.cache_read_input_tokens) ?? 0;
+  const inputTokens =
+    fresh + cachedInputTokens + (number(raw.cache_creation_input_tokens) ?? 0);
+  return {
+    inputTokens,
+    outputTokens,
+    totalTokens: inputTokens + outputTokens,
+    reasoningTokens: 0,
+    cachedInputTokens,
   };
 }

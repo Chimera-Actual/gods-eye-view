@@ -74,6 +74,9 @@ export function createTextChat({
   // Every call keeps its paired result; only the result body shrinks.
   const compact = (items) =>
     items.map((item) => protocol.compactResult(item, COMPACT_RESULT_BYTES));
+  // Reasoning is kept only within the turn that produced it, and only while
+  // everything before it is sent unchanged.
+  const dropReasoning = (items) => protocol.dropReasoning?.(items) ?? items;
   // Drop whole completed user turns; never separate a function call/result pair.
   const dropOldestTurn = (items) => {
     const next = items.findIndex(
@@ -172,6 +175,7 @@ export function createTextChat({
       }, timeoutMs);
     };
     // The latest completed turn stays verbatim; older tool results shrink.
+    history = dropReasoning(history);
     const last = history.findLastIndex((item) => protocol.isUser(item));
     let past =
       last > 0
@@ -249,12 +253,14 @@ export function createTextChat({
       while (
         past.length &&
         past.length + contents.length + (final ? 1 : 0) > REQUEST_MESSAGES
-      )
+      ) {
         past = dropOldestTurn(past);
+        contents = dropReasoning(contents);
+      }
       let body = encode(final);
       if (byteSize(body) > REQUEST_BYTES) {
         // Shorten earlier results, then drop old turns, before giving up.
-        contents = [contents[0], ...compact(contents.slice(1))];
+        contents = dropReasoning([contents[0], ...compact(contents.slice(1))]);
         past = trim(compact(past), REQUEST_BYTES - byteSize(contents) - 1024);
         body = encode(final);
         if (byteSize(body) > REQUEST_BYTES)
@@ -549,23 +555,30 @@ export function createTextChat({
                   ? t(
                       'The provider account is out of credit. Check its billing, or choose another AI Provider in Settings.',
                     )
-                  : error?.status === 429 &&
-                      error.code &&
-                      error.code !== 'RATE_LIMITED' &&
-                      error.upstreamReason
-                    ? // A refusal the chat server names itself, in its own words.
-                      error.upstreamReason
-                    : error?.code === 'RATE_LIMITED' || error?.status === 429
-                      ? t('Too many chat requests. Try again in {seconds} s.', {
-                          seconds: Math.min(error.retryAfter || 60, 3600),
-                        })
-                      : error?.status === 504 || owner.signal.aborted
-                        ? t('Connection timed out. Try again.')
-                        : error?.incomplete
-                          ? t('Reply interrupted. You can try again.')
-                          : error?.tooManySteps
-                            ? stepLimitDetail()
-                            : t('Could not connect. Try again.'),
+                  : error?.code === 'REQUEST_DECLINED'
+                    ? t(
+                        'The provider declined to answer this request. Try wording it differently.',
+                      )
+                    : error?.status === 429 &&
+                        error.code &&
+                        error.code !== 'RATE_LIMITED' &&
+                        error.upstreamReason
+                      ? // A refusal the chat server names itself, in its own words.
+                        error.upstreamReason
+                      : error?.code === 'RATE_LIMITED' || error?.status === 429
+                        ? t(
+                            'Too many chat requests. Try again in {seconds} s.',
+                            {
+                              seconds: Math.min(error.retryAfter || 60, 3600),
+                            },
+                          )
+                        : error?.status === 504 || owner.signal.aborted
+                          ? t('Connection timed out. Try again.')
+                          : error?.incomplete
+                            ? t('Reply interrupted. You can try again.')
+                            : error?.tooManySteps
+                              ? stepLimitDetail()
+                              : t('Could not connect. Try again.'),
         reason,
       );
     } finally {

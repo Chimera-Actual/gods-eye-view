@@ -80,6 +80,14 @@ export const KEY_SETUP_KEYS = Object.freeze([
     tier: 'metered',
   }),
   Object.freeze({
+    id: 'claude',
+    title: 'CLAUDE', // i18n-ignore: provider product name
+    unlocks: msg('Typed chat with Claude'),
+    getUrl: 'https://platform.claude.com/settings/keys',
+    envVars: Object.freeze(['ANTHROPIC_API_KEY']),
+    tier: 'metered',
+  }),
+  Object.freeze({
     id: 'aisstream',
     title: 'AISSTREAM', // i18n-ignore: provider product name
     unlocks: msg(
@@ -104,6 +112,15 @@ export const KEY_SETUP_KEYS = Object.freeze([
     ),
     getUrl: 'https://explore.openaq.org/register',
     envVars: Object.freeze(['OPENAQ_API_KEY']),
+    tier: 'free',
+  }),
+  Object.freeze({
+    id: 'legend-geo',
+    title: 'LEGEND GEO', // i18n-ignore: provider product name
+    unlocks:
+      'Search aerial and satellite imagery by words, by example or for change',
+    getUrl: 'https://legend.earth/',
+    envVars: Object.freeze(['LGND_GEO_API_KEY']),
     tier: 'free',
   }),
   Object.freeze({

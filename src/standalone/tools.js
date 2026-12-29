@@ -1,9 +1,10 @@
 import { createAssetDirectorySource } from '../director/packs/source.js';
 import { createApplicationTools } from '../app/tools.js';
 import { startStandaloneChrome } from './startupChrome.js';
+import { LEGEND_WORKFLOWS } from '../workflows/legendGeo.js';
 import { loadToolCatalog, loadWorkflowCatalog } from './toolCatalog.js';
 export function createStandaloneTools(options) {
-  return createApplicationTools({
+  const tools = createApplicationTools({
     startChrome: startStandaloneChrome,
     sceneDataPacks: {
       sources: {
@@ -19,10 +20,12 @@ export function createStandaloneTools(options) {
     workflowCatalog: loadWorkflowCatalog,
     ...options,
     voice: {
-      supportedProviders: ['openai', 'gemini'],
+      supportedProviders: ['openai', 'gemini', 'claude'],
       panel: true,
       toolCatalog: loadToolCatalog,
       ...options?.voice,
     },
   });
+  for (const def of LEGEND_WORKFLOWS) tools.workflows?.registry.register(def);
+  return tools;
 }

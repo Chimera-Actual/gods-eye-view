@@ -1298,7 +1298,12 @@ its drawn shape's renames, unless the run was renamed. A run with the
 same settings and place replaces the ended one it repeats, marks and all, so
 Run pressed twice leaves one run. A run's marks belong to the run: they stay
 out of Draw and its mark limit, Clear and Undo leave them, and they never
-move the camera on their own. Core's workflows are Live cameras here (public
+move the camera on their own. This app also registers three Legend Geo
+searches under Imagery (`src/workflows/legendGeo.js`, English only; key
+`LGND_GEO_API_KEY`, server-only): Find by look (words, contiguous US), Find
+places like this (the place's centre as the example, worldwide on Sentinel-2)
+and Find what changed (contiguous US). A match the imagery check rules out is
+a note, not a pin; an unsure or unjudged one is marked. Core's workflows are Live cameras here (public
 cameras in the area, only those inside a drawn shape, or around the point,
 `find_cctv_cameras`), Imaging
 passes (`satellite_passes`: the low-orbit satellites of a category, imaging
@@ -10502,7 +10507,7 @@ teardown abort pending connections; reconnect requests a new client secret.
 
 Voice controls bind to a protocol-independent session factory. The default WebRTC adapter carries the Realtime connection, push-to-talk, cost controls and radio handoff. Session subscriptions expose state, transcript, action call/progress/result, interruption, user-input, completion and turn-metrics events; stopping or replacing a session cancels pending actions. An active session's normal Stop publishes one idle transition, including adapters that emit their own terminal state; a restart triggered by that transition keeps ownership of its new startup state. Alternate adapters can use the same controls and action runner.
 
-The standalone app offers OpenAI and Gemini Live through the **AI Provider** setting, shared by voice and typed chat. Gemini keeps its permanent API key on the local server and mints a short-lived, single-use credential with server-owned instructions and the standalone action catalog. With no Gemini key the token route answers `503` with code `API_KEY_MISSING`, and the voice control says `Add a Gemini API key in Provider Settings` without the microphone-permission hint. Voice status and error messages keep the message as given on the session's `state` event (`sourceDetail`, English catalog text when it is the app's own, with `sourceParams` for its placeholders), beside the worded `detail`, so the voice control words them again after a language change. Typed-chat errors and the chat panel are worded once. Its native WebSocket adapter supports open microphone and push-to-talk input, streaming audio, captions and the action runner. In push-to-talk, a tool call that arrives with no input, reply or tool result outstanding is answered with a failure and never runs, and neither does any other call in the reply it starts; open-microphone turns start on Gemini's server-side activity detection, which reports no boundary to check. Switching providers ends the old conversation and releases its microphone and connection; only the input mode carries over. Gemini uses bounded shutdown draining and explicit manual restart, without automatic reconnection or a promise of uninterrupted session duration. Hosts that do not opt into the provider facade keep their default or custom adapter.
+The standalone app offers OpenAI, Gemini Live and Claude (typed chat only) through the **AI Provider** setting, shared by voice and typed chat. Gemini keeps its permanent API key on the local server and mints a short-lived, single-use credential with server-owned instructions and the standalone action catalog. With no Gemini key the token route answers `503` with code `API_KEY_MISSING`, and the voice control says `Add a Gemini API key in Provider Settings` without the microphone-permission hint. Voice status and error messages keep the message as given on the session's `state` event (`sourceDetail`, English catalog text when it is the app's own, with `sourceParams` for its placeholders), beside the worded `detail`, so the voice control words them again after a language change. Typed-chat errors and the chat panel are worded once. Its native WebSocket adapter supports open microphone and push-to-talk input, streaming audio, captions and the action runner. In push-to-talk, a tool call that arrives with no input, reply or tool result outstanding is answered with a failure and never runs, and neither does any other call in the reply it starts; open-microphone turns start on Gemini's server-side activity detection, which reports no boundary to check. Switching providers ends the old conversation and releases its microphone and connection; only the input mode carries over. Gemini uses bounded shutdown draining and explicit manual restart, without automatic reconnection or a promise of uninterrupted session duration. Hosts that do not opt into the provider facade keep their default or custom adapter.
 
 #### Voice panel and typed chat
 
@@ -10539,6 +10544,15 @@ provider and runs the same map actions as voice through each provider's text
 API: OpenAI uses `OPENAI_CHAT_MODEL` (default `gpt-4.1-mini`) and needs an API
 key; Gemini sends a text-only `generateContent` request with
 `GEMINI_CHAT_MODEL` (default `gemini-3.5-flash-lite`) and never starts Live.
+Claude answers typed chat only, through the Messages API with
+`CLAUDE_CHAT_MODEL` (default `claude-sonnet-5-6`), `CLAUDE_CHAT_EFFORT`
+(default `low`) and `ANTHROPIC_API_KEY`; while it is selected, the microphone
+keeps the voice provider used before it, OpenAI or Gemini, and its key. Claude's reasoning blocks go back only within
+the turn that produced them, and are dropped once anything before them is
+shortened, since the API refuses them after an edit. The tools and prompt are
+cached. A request its safety checks decline is retried on the model Anthropic
+recommends (not for Haiku); one still declined answers `502` with code
+`REQUEST_DECLINED`.
 Only one mode runs at a time: the microphone closes chat, and opening chat
 stops voice. Enter sends, Shift+Enter adds a line, and Up or Down at the start
 of the field recall recent messages and restore the draft. A draft can hold
@@ -10569,7 +10583,8 @@ names the wait, and a throttled reply carries code `RATE_LIMITED`. A refused
 key or account stops reaching the provider for a minute, unless the configured
 key changes: `API_KEY_REJECTED` for a `401` or Gemini's `400` with reason
 `API_KEY_INVALID`, `ACCESS_DENIED` for a `403`, and `QUOTA_EXCEEDED` for
-OpenAI's `429` `insufficient_quota`. Each refusal answers `502` with its code,
+OpenAI's `429` `insufficient_quota`, Claude's `402` or a Claude `429` with
+`enforced_spend_limit_reached`. Each refusal answers `502` with its code,
 and the chat shows a matching message.
 
 From 721px wide, chat and the voice panel dock at the bottom-start corner

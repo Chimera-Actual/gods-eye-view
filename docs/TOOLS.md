@@ -71,6 +71,19 @@ Expected failures throw `ToolError` with one of `invalid_arguments`,
 `unavailable`, `unsupported`, `malformed` or `retry_later`. Other errors are
 reported to clients without details.
 
+### Legend Geo
+
+`src/tools/queries/legendGeo.js` holds three tools that are not in
+`coreTools`: `legend_find_places` (words, contiguous US),
+`legend_find_similar` (a point as the example, worldwide on `s2`) and
+`legend_find_changes` (what places became, contiguous US). The standalone app
+and the local MCP server add them, with the `legendGeo` service
+(`src/sources/legendGeo.js`), beside Core's. Voice's tool list leaves them out;
+voice runs them as workflows. Each searches, then has the matches checked
+against their own images, and every row carries that check's answer. The app
+registers their workflows (`src/workflows/legendGeo.js`, English only) in
+`src/standalone/tools.js`. They need `LGND_GEO_API_KEY` on the server.
+
 ## Workflows and runs
 
 An analysis workflow is one catalog tool plus what the analyst UI needs to
