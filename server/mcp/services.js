@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { photonEndpointSetting } from '../../build/photonEndpoint.js';
 import { createPhotonGeocoder } from '../../src/keylessGeocoder.js';
+import { createLegendGeoSource } from '../../src/sources/legendGeo.js';
 import { createToolServices } from '../../src/tools/services.js';
 
 // Bundled data some sources read by module-relative URL.
@@ -67,7 +68,7 @@ export function createLocalToolServices({
 } = {}) {
   const fetchImpl = createApiFetch(options);
   const endpoint = photonEndpointSetting(photonUrl);
-  return createToolServices({
+  const services = createToolServices({
     fetchImpl,
     appUrl: options.apiBase ?? DEFAULT_API_BASE,
     panelKey: options.panelKey,
@@ -83,4 +84,5 @@ export function createLocalToolServices({
             endpoint,
           }),
   });
+  return { ...services, legendGeo: createLegendGeoSource({ fetchImpl }) };
 }

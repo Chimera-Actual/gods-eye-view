@@ -22,27 +22,34 @@ function loadComposed({ viewBounds } = {}) {
     import('../tools/index.js'),
     import('../tools/services.js'),
     import('../keylessGeocoder.js'),
+    import('../tools/queries/legendGeo.js'),
+    import('../sources/legendGeo.js'),
   ]).then(
     ([
       { composeCatalog, coreTools, catalogForSurface },
       { createToolServices },
       { createPhotonGeocoder },
+      { legendGeoTools },
+      { createLegendGeoSource },
     ]) => ({
       catalogForSurface,
       catalog: composeCatalog({
-        tools: coreTools,
-        services: createToolServices({
-          fetchImpl,
-          appUrl: new URL(globalThis.document.baseURI).origin,
-          viewBounds,
-          language: getLocale,
-          // The search box's own keyless lookup; null is the operator's
-          // "no Photon".
-          keylessGeocoder:
-            PHOTON_SETTING === null
-              ? null
-              : createPhotonGeocoder({ fetchImpl, endpoint: PHOTON_SETTING }),
-        }),
+        tools: [...coreTools, ...legendGeoTools],
+        services: {
+          legendGeo: createLegendGeoSource({ fetchImpl }),
+          ...createToolServices({
+            fetchImpl,
+            appUrl: new URL(globalThis.document.baseURI).origin,
+            viewBounds,
+            language: getLocale,
+            // The search box's own keyless lookup; null is the operator's
+            // "no Photon".
+            keylessGeocoder:
+              PHOTON_SETTING === null
+                ? null
+                : createPhotonGeocoder({ fetchImpl, endpoint: PHOTON_SETTING }),
+          }),
+        },
       }),
     }),
   );

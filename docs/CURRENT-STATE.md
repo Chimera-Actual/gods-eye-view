@@ -1298,7 +1298,12 @@ its drawn shape's renames, unless the run was renamed. A run with the
 same settings and place replaces the ended one it repeats, marks and all, so
 Run pressed twice leaves one run. A run's marks belong to the run: they stay
 out of Draw and its mark limit, Clear and Undo leave them, and they never
-move the camera on their own. Core's workflows are Live cameras here (public
+move the camera on their own. This app also registers three Legend Geo
+searches under Imagery (`src/workflows/legendGeo.js`, English only; key
+`LGND_GEO_API_KEY`, server-only): Find by look (words, contiguous US), Find
+places like this (the place's centre as the example, worldwide on Sentinel-2)
+and Find what changed (contiguous US). A match the imagery check rules out is
+a note, not a pin; an unsure or unjudged one is marked. Core's workflows are Live cameras here (public
 cameras in the area, only those inside a drawn shape, or around the point,
 `find_cctv_cameras`), Imaging
 passes (`satellite_passes`: the low-orbit satellites of a category, imaging
